@@ -1,0 +1,32 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Builds
+dist/
+build/
+.vite/
+
+# Frontend
+web/dist/
+
+# Backend
+server/dist/
+
+# Local data (V1 uses JSON persistence)
+server/data/
+
+# Env files
+.env
+.env.*
+

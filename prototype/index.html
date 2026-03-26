@@ -1,0 +1,2126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>番茄钟任务管理器</title>
+  <!-- Tailwind CSS v3 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+  <!-- Tailwind 配置 -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#3b82f6',
+            secondary: '#10b981',
+            accent: '#f59e0b',
+            danger: '#ef4444',
+            dark: '#1f2937',
+            light: '#f3f4f6'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          animation: {
+            'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+          }
+        }
+      }
+    }
+  </script>
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .glass {
+        background: rgba(255, 255, 255, 0.25);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+      }
+      .scrollbar-hide::-webkit-scrollbar {
+        display: none;
+      }
+      .scrollbar-hide {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+      }
+      .text-shadow {
+        text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      }
+      .timer-circle {
+        transition: stroke-dashoffset 1s linear;
+        transform: rotate(-90deg);
+        transform-origin: 50% 50%;
+      }
+    }
+  </style>
+</head>
+<body class="bg-gray-50 font-sans">
+  <div class="flex h-screen overflow-hidden">
+    <!-- 侧边导航栏 -->
+    <aside class="w-64 bg-white shadow-lg z-10 hidden md:block">
+      <div class="p-6">
+        <h1 class="text-2xl font-bold text-primary flex items-center">
+          <i class="fa fa-clock-o mr-2"></i>
+          番茄钟任务管理器
+        </h1>
+      </div>
+      <nav class="mt-6">
+        <div class="px-4">
+          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+            主菜单
+          </p>
+          <a href="#timer" class="nav-link flex items-center px-4 py-3 mt-2 text-gray-700 bg-gray-100 rounded-lg group" data-section="timer">
+            <i class="fa fa-play-circle-o text-primary mr-3"></i>
+            <span>今日专注</span>
+          </a>
+          <a href="#tasks" class="nav-link flex items-center px-4 py-3 mt-2 text-gray-600 rounded-lg hover:bg-gray-100 group" data-section="tasks">
+            <i class="fa fa-tasks text-gray-500 mr-3 group-hover:text-primary"></i>
+            <span>任务管理</span>
+          </a>
+          <a href="#statistics" class="nav-link flex items-center px-4 py-3 mt-2 text-gray-600 rounded-lg hover:bg-gray-100 group" data-section="statistics">
+            <i class="fa fa-bar-chart text-gray-500 mr-3 group-hover:text-primary"></i>
+            <span>统计分析</span>
+          </a>
+          <a href="#settings" class="nav-link flex items-center px-4 py-3 mt-2 text-gray-600 rounded-lg hover:bg-gray-100 group" data-section="settings">
+            <i class="fa fa-cog text-gray-500 mr-3 group-hover:text-primary"></i>
+            <span>设置</span>
+          </a>
+        </div>
+      </nav>
+    </aside>
+
+    <!-- 移动端导航栏 -->
+    <div class="fixed bottom-0 left-0 right-0 bg-white shadow-lg z-20 md:hidden">
+      <div class="flex justify-around">
+        <a href="#timer" class="mobile-nav-link flex flex-col items-center py-2 text-primary" data-section="timer">
+          <i class="fa fa-play-circle-o text-xl"></i>
+          <span class="text-xs mt-1">今日专注</span>
+        </a>
+        <a href="#tasks" class="mobile-nav-link flex flex-col items-center py-2 text-gray-500" data-section="tasks">
+          <i class="fa fa-tasks text-xl"></i>
+          <span class="text-xs mt-1">任务管理</span>
+        </a>
+        <a href="#statistics" class="mobile-nav-link flex flex-col items-center py-2 text-gray-500" data-section="statistics">
+          <i class="fa fa-bar-chart text-xl"></i>
+          <span class="text-xs mt-1">统计分析</span>
+        </a>
+        <a href="#settings" class="mobile-nav-link flex flex-col items-center py-2 text-gray-500" data-section="settings">
+          <i class="fa fa-cog text-xl"></i>
+          <span class="text-xs mt-1">设置</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- 主内容区 -->
+    <main class="flex-1 overflow-y-auto bg-gray-50 pb-16 md:pb-0">
+      <!-- 顶部状态栏 -->
+      <header class="bg-white shadow-sm">
+        <div class="flex justify-between items-center px-6 py-4">
+          <div class="flex items-center md:hidden">
+            <h1 class="text-xl font-bold text-primary">番茄钟任务管理器</h1>
+          </div>
+          <div class="hidden md:block">
+            <div class="text-sm text-gray-600">
+              <span id="current-date"></span>
+            </div>
+          </div>
+          <div class="flex items-center">
+            <button id="notification-btn" class="p-2 rounded-full hover:bg-gray-100">
+              <i class="fa fa-bell-o text-gray-600"></i>
+            </button>
+            <div class="ml-4 relative">
+              <button id="user-menu-btn" class="flex items-center text-gray-700 focus:outline-none">
+                <div class="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center">
+                  <span>用</span>
+                </div>
+                <span class="ml-2 text-sm font-medium hidden md:block">用户名</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- 内容区域 -->
+      <div class="container mx-auto px-4 py-6">
+        <!-- 番茄钟模块 -->
+        <section id="timer-section" class="section active">
+          <div class="max-w-3xl mx-auto">
+            <div class="bg-white rounded-xl shadow-md overflow-hidden">
+              <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                  <h2 class="text-2xl font-bold text-gray-800">今日专注</h2>
+                  <div class="flex items-center">
+                    <span id="session-type" class="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium">
+                      工作时段
+                    </span>
+                  </div>
+                </div>
+
+                <!-- 当前任务选择 -->
+                <div class="mb-8">
+                  <label for="task-select" class="block text-sm font-medium text-gray-700 mb-2">
+                    选择当前任务
+                  </label>
+                  <div class="relative">
+                    <select id="task-select" class="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-md bg-gray-50 border">
+                      <option value="" disabled selected>请选择任务</option>
+                      <!-- 任务选项将通过JS动态生成 -->
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700">
+                      <i class="fa fa-chevron-down"></i>
+                    </div>
+                  </div>
+                  <div id="task-project-info" class="mt-1 text-sm text-gray-500 hidden">
+                    所属项目：<span id="project-name"></span>
+                  </div>
+                </div>
+
+                <!-- 计时器 -->
+                <div class="flex justify-center mb-8">
+                  <div class="relative w-64 h-64">
+                    <svg class="w-full h-full" viewBox="0 0 100 100">
+                      <!-- 背景圆环 -->
+                      <circle cx="50" cy="50" r="45" fill="none" stroke="#e5e7eb" stroke-width="8"></circle>
+                      <!-- 进度圆环 -->
+                      <circle id="timer-progress" class="timer-circle" cx="50" cy="50" r="45" fill="none" stroke="#3b82f6" stroke-width="8" stroke-dasharray="282.74" stroke-dashoffset="0"></circle>
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                      <span id="timer-display" class="text-4xl font-bold text-gray-800">25:00</span>
+                      <span id="timer-label" class="text-sm text-gray-500 mt-1">准备开始</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 控制按钮 -->
+                <div class="flex justify-center space-x-4">
+                  <button id="start-btn" class="px-6 py-3 bg-primary hover:bg-blue-600 text-white font-medium rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-colors">
+                    开始
+                  </button>
+                  <button id="pause-btn" class="px-6 py-3 bg-gray-500 hover:bg-gray-600 text-white font-medium rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 transition-colors hidden">
+                    暂停
+                  </button>
+                  <button id="reset-btn" class="px-6 py-3 bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 transition-colors">
+                    重置
+                  </button>
+                  <button id="complete-btn" class="px-6 py-3 bg-secondary hover:bg-green-600 text-white font-medium rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-secondary transition-colors hidden">
+                    完成
+                  </button>
+                </div>
+              </div>
+
+              <!-- 今日统计 -->
+              <div class="bg-gray-50 px-6 py-4 border-t border-gray-200">
+                <h3 class="text-sm font-medium text-gray-700 mb-3">今日统计</h3>
+                <div class="grid grid-cols-2 gap-4">
+                  <div class="bg-white p-3 rounded-lg shadow-sm">
+                    <p class="text-xs text-gray-500">已完成番茄</p>
+                    <p id="today-completed-pomodoros" class="text-xl font-bold text-gray-800">0</p>
+                  </div>
+                  <div class="bg-white p-3 rounded-lg shadow-sm">
+                    <p class="text-xs text-gray-500">专注时长</p>
+                    <p id="today-focus-time" class="text-xl font-bold text-gray-800">0分钟</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 今日任务列表 -->
+            <div class="mt-6 bg-white rounded-xl shadow-md overflow-hidden">
+              <div class="p-6">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4">今日任务</h3>
+                <div id="today-tasks" class="space-y-3">
+                  <!-- 今日任务将通过JS动态生成 -->
+                  <div class="text-center text-gray-500 py-4">
+                    暂无今日任务
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 任务管理模块 -->
+        <section id="tasks-section" class="section hidden">
+          <div class="max-w-4xl mx-auto">
+            <div class="bg-white rounded-xl shadow-md overflow-hidden">
+              <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                  <h2 class="text-2xl font-bold text-gray-800">任务管理</h2>
+                  <button id="add-project-btn" class="px-4 py-2 bg-primary hover:bg-blue-600 text-white font-medium rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-colors">
+                    <i class="fa fa-plus mr-1"></i> 新建项目
+                  </button>
+                </div>
+
+                <!-- 项目列表 -->
+                <div id="projects-list" class="space-y-4">
+                  <!-- 项目将通过JS动态生成 -->
+                  <div class="text-center text-gray-500 py-8">
+                    暂无项目，点击"新建项目"开始
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 统计分析模块 -->
+        <section id="statistics-section" class="section hidden">
+          <div class="max-w-4xl mx-auto">
+            <div class="bg-white rounded-xl shadow-md overflow-hidden">
+              <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                  <h2 class="text-2xl font-bold text-gray-800">统计分析</h2>
+                  <div class="flex items-center space-x-2">
+                    <select id="date-range-select" class="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-md bg-gray-50 border">
+                      <option value="today">今日</option>
+                      <option value="yesterday">昨日</option>
+                      <option value="week">本周</option>
+                      <option value="month">本月</option>
+                      <option value="custom">自定义</option>
+                    </select>
+                    <div id="custom-date-range" class="hidden space-x-2">
+                      <input type="date" id="date-from" class="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-md bg-gray-50 border">
+                      <input type="date" id="date-to" class="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-md bg-gray-50 border">
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 汇总统计 -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                  <div class="bg-blue-50 p-4 rounded-lg">
+                    <p class="text-sm text-blue-700">完成番茄数</p>
+                    <p id="total-pomodoros" class="text-2xl font-bold text-blue-900">0</p>
+                  </div>
+                  <div class="bg-green-50 p-4 rounded-lg">
+                    <p class="text-sm text-green-700">总专注时长</p>
+                    <p id="total-focus-time" class="text-2xl font-bold text-green-900">0分钟</p>
+                  </div>
+                  <div class="bg-yellow-50 p-4 rounded-lg">
+                    <p class="text-sm text-yellow-700">任务完成率</p>
+                    <p id="task-completion-rate" class="text-2xl font-bold text-yellow-900">0%</p>
+                  </div>
+                </div>
+
+                <!-- 图表 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                  <div class="bg-gray-50 p-4 rounded-lg">
+                    <h3 class="text-lg font-medium text-gray-800 mb-4">每日专注时长</h3>
+                    <div class="h-64">
+                      <canvas id="daily-chart"></canvas>
+                    </div>
+                  </div>
+                  <div class="bg-gray-50 p-4 rounded-lg">
+                    <h3 class="text-lg font-medium text-gray-800 mb-4">任务专注分布</h3>
+                    <div class="h-64">
+                      <canvas id="task-chart"></canvas>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 任务详情表格 -->
+                <div>
+                  <h3 class="text-lg font-medium text-gray-800 mb-4">任务详情</h3>
+                  <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                      <thead class="bg-gray-50">
+                        <tr>
+                          <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">项目</th>
+                          <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">任务</th>
+                          <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">完成番茄数</th>
+                          <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">专注时长</th>
+                          <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">完成状态</th>
+                        </tr>
+                      </thead>
+                      <tbody id="task-stats-table" class="bg-white divide-y divide-gray-200">
+                        <!-- 任务统计数据将通过JS动态生成 -->
+                        <tr>
+                          <td colspan="5" class="px-6 py-4 text-center text-gray-500">
+                            所选时间范围内无数据
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 设置模块 -->
+        <section id="settings-section" class="section hidden">
+          <div class="max-w-2xl mx-auto">
+            <div class="bg-white rounded-xl shadow-md overflow-hidden">
+              <div class="p-6">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">设置</h2>
+
+                <!-- 番茄钟设置 -->
+                <div class="mb-8">
+                  <h3 class="text-lg font-medium text-gray-800 mb-4">番茄钟设置</h3>
+                  <div class="space-y-4">
+                    <div>
+                      <label for="work-duration" class="block text-sm font-medium text-gray-700 mb-1">工作时长（分钟）</label>
+                      <input type="number" id="work-duration" class="block w-full pl-3 pr-4 py-2 text-base border-gray-300 focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-md" min="1" max="60" value="25">
+                    </div>
+                    <div>
+                      <label for="short-break-duration" class="block text-sm font-medium text-gray-700 mb-1">短休息时长（分钟）</label>
+                      <input type="number" id="short-break-duration" class="block w-full pl-3 pr-4 py-2 text-base border-gray-300 focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-md" min="1" max="30" value="5">
+                    </div>
+                    <div>
+                      <label for="long-break-duration" class="block text-sm font-medium text-gray-700 mb-1">长休息时长（分钟）</label>
+                      <input type="number" id="long-break-duration" class="block w-full pl-3 pr-4 py-2 text-base border-gray-300 focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-md" min="1" max="60" value="15">
+                    </div>
+                    <div>
+                      <label for="long-break-interval" class="block text-sm font-medium text-gray-700 mb-1">长休息间隔（完成几个工作轮次后）</label>
+                      <input type="number" id="long-break-interval" class="block w-full pl-3 pr-4 py-2 text-base border-gray-300 focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-md" min="1" max="10" value="4">
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 统计设置 -->
+                <div class="mb-8">
+                  <h3 class="text-lg font-medium text-gray-800 mb-4">统计设置</h3>
+                  <div>
+                    <label for="timezone" class="block text-sm font-medium text-gray-700 mb-1">统计时区</label>
+                    <select id="timezone" class="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-md">
+                      <option value="Asia/Shanghai">中国标准时间 (UTC+8)</option>
+                      <option value="America/New_York">美国东部时间 (UTC-5/-4)</option>
+                      <option value="Europe/London">英国标准时间 (UTC+0/+1)</option>
+                      <option value="UTC">协调世界时 (UTC)</option>
+                    </select>
+                    <p class="mt-1 text-sm text-gray-500">统计数据的日期范围将基于所选时区计算</p>
+                  </div>
+                </div>
+
+                <!-- 保存按钮 -->
+                <div class="flex justify-end">
+                  <button id="save-settings-btn" class="px-6 py-3 bg-primary hover:bg-blue-600 text-white font-medium rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-colors">
+                    保存设置
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- 模态框 -->
+  <!-- 新建项目模态框 -->
+  <div id="add-project-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50 hidden">
+    <div class="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-lg font-medium text-gray-900">新建项目</h3>
+        <button class="close-modal text-gray-400 hover:text-gray-500">
+          <i class="fa fa-times"></i>
+        </button>
+      </div>
+      <form id="add-project-form">
+        <div class="mb-4">
+          <label for="project-name-input" class="block text-sm font-medium text-gray-700 mb-1">项目名称</label>
+          <input type="text" id="project-name-input" class="block w-full pl-3 pr-4 py-2 text-base border-gray-300 focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-md" required>
+        </div>
+        <div class="mb-4">
+          <label for="project-description" class="block text-sm font-medium text-gray-700 mb-1">项目描述（可选）</label>
+          <textarea id="project-description" rows="3" class="block w-full pl-3 pr-4 py-2 text-base border-gray-300 focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-md"></textarea>
+        </div>
+        <div class="flex justify-end">
+          <button type="button" class="close-modal mr-3 px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+            取消
+          </button>
+          <button type="submit" class="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+            创建
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 新建任务模态框 -->
+  <div id="add-task-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50 hidden">
+    <div class="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-lg font-medium text-gray-900">新建任务</h3>
+        <button class="close-modal text-gray-400 hover:text-gray-500">
+          <i class="fa fa-times"></i>
+        </button>
+      </div>
+      <form id="add-task-form">
+        <input type="hidden" id="task-project-id">
+        <div class="mb-4">
+          <label for="task-name-input" class="block text-sm font-medium text-gray-700 mb-1">任务名称</label>
+          <input type="text" id="task-name-input" class="block w-full pl-3 pr-4 py-2 text-base border-gray-300 focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-md" required>
+        </div>
+        <div class="mb-4">
+          <label for="task-description" class="block text-sm font-medium text-gray-700 mb-1">任务描述（可选）</label>
+          <textarea id="task-description" rows="3" class="block w-full pl-3 pr-4 py-2 text-base border-gray-300 focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-md"></textarea>
+        </div>
+        <div class="flex justify-end">
+          <button type="button" class="close-modal mr-3 px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+            取消
+          </button>
+          <button type="submit" class="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+            创建
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 新建子任务模态框 -->
+  <div id="add-subtask-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50 hidden">
+    <div class="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-lg font-medium text-gray-900">新建子任务</h3>
+        <button class="close-modal text-gray-400 hover:text-gray-500">
+          <i class="fa fa-times"></i>
+        </button>
+      </div>
+      <form id="add-subtask-form">
+        <input type="hidden" id="subtask-task-id">
+        <div class="mb-4">
+          <label for="subtask-name-input" class="block text-sm font-medium text-gray-700 mb-1">子任务名称</label>
+          <input type="text" id="subtask-name-input" class="block w-full pl-3 pr-4 py-2 text-base border-gray-300 focus:outline-none focus:ring-primary focus:border-primary sm:text-sm rounded-md" required>
+        </div>
+        <div class="flex justify-end">
+          <button type="button" class="close-modal mr-3 px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+            取消
+          </button>
+          <button type="submit" class="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+            创建
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 确认删除模态框 -->
+  <div id="confirm-delete-modal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50 hidden">
+    <div class="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+      <div class="mb-4">
+        <h3 class="text-lg font-medium text-gray-900">确认删除</h3>
+        <p id="delete-confirm-message" class="mt-2 text-sm text-gray-600">
+          确定要删除此项吗？此操作无法撤销。
+        </p>
+      </div>
+      <div class="flex justify-end">
+        <button class="close-modal mr-3 px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+          取消
+        </button>
+        <button id="confirm-delete-btn" class="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500">
+          删除
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通知提示 -->
+  <div id="notification-toast" class="fixed bottom-20 right-4 transform translate-y-10 opacity-0 transition-all duration-300 bg-white rounded-lg shadow-lg border border-gray-200 p-4 max-w-sm z-50">
+    <div class="flex items-start">
+      <div id="notification-icon" class="flex-shrink-0 text-green-500">
+        <i class="fa fa-check-circle text-xl"></i>
+      </div>
+      <div class="ml-3 w-0 flex-1">
+        <p id="notification-title" class="text-sm font-medium text-gray-900">成功</p>
+        <p id="notification-message" class="mt-1 text-sm text-gray-500">操作已成功完成</p>
+      </div>
+      <div class="ml-4 flex-shrink-0 flex">
+        <button id="close-toast" class="inline-flex text-gray-400 hover:text-gray-500">
+          <i class="fa fa-times"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 数据模型
+    class DataModel {
+      constructor() {
+        this.projects = JSON.parse(localStorage.getItem('projects')) || [];
+        this.tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+        this.subtasks = JSON.parse(localStorage.getItem('subtasks')) || [];
+        this.pomodoros = JSON.parse(localStorage.getItem('pomodoros')) || [];
+        this.settings = JSON.parse(localStorage.getItem('settings')) || {
+          workDuration: 25,
+          shortBreakDuration: 5,
+          longBreakDuration: 15,
+          longBreakInterval: 4,
+          timezone: 'Asia/Shanghai'
+        };
+        
+        // 如果没有数据，初始化一些示例数据
+        if (this.projects.length === 0) {
+          this.initSampleData();
+        }
+        
+        this.saveData();
+      }
+      
+      initSampleData() {
+        // 创建示例项目
+        const sampleProject = {
+          id: this.generateId(),
+          name: '示例项目',
+          description: '这是一个示例项目，用于演示番茄钟任务管理器的功能',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        this.projects.push(sampleProject);
+        
+        // 创建示例任务
+        const sampleTask = {
+          id: this.generateId(),
+          projectId: sampleProject.id,
+          name: '完成任务管理功能',
+          description: '实现任务的创建、编辑和删除功能',
+          completed: false,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        this.tasks.push(sampleTask);
+        
+        // 创建示例子任务
+        const sampleSubtask1 = {
+          id: this.generateId(),
+          taskId: sampleTask.id,
+          name: '设计任务界面',
+          completed: true,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        const sampleSubtask2 = {
+          id: this.generateId(),
+          taskId: sampleTask.id,
+          name: '实现任务CRUD操作',
+          completed: false,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        this.subtasks.push(sampleSubtask1, sampleSubtask2);
+        
+        // 创建另一个示例任务
+        const sampleTask2 = {
+          id: this.generateId(),
+          projectId: sampleProject.id,
+          name: '实现番茄钟功能',
+          description: '开发番茄钟计时和统计功能',
+          completed: false,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        this.tasks.push(sampleTask2);
+      }
+      
+      generateId() {
+        return Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
+      }
+      
+      saveData() {
+        localStorage.setItem('projects', JSON.stringify(this.projects));
+        localStorage.setItem('tasks', JSON.stringify(this.tasks));
+        localStorage.setItem('subtasks', JSON.stringify(this.subtasks));
+        localStorage.setItem('pomodoros', JSON.stringify(this.pomodoros));
+        localStorage.setItem('settings', JSON.stringify(this.settings));
+      }
+      
+      // 项目相关方法
+      addProject(name, description) {
+        const project = {
+          id: this.generateId(),
+          name,
+          description,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        this.projects.push(project);
+        this.saveData();
+        return project;
+      }
+      
+      updateProject(id, name, description) {
+        const project = this.projects.find(p => p.id === id);
+        if (project) {
+          project.name = name;
+          project.description = description;
+          project.updatedAt = new Date().toISOString();
+          this.saveData();
+          return project;
+        }
+        return null;
+      }
+      
+      deleteProject(id) {
+        // 检查是否有任务关联到此项目
+        const hasTasks = this.tasks.some(t => t.projectId === id);
+        if (hasTasks) {
+          return { success: false, message: '无法删除项目，该项目下还有任务' };
+        }
+        
+        const index = this.projects.findIndex(p => p.id === id);
+        if (index !== -1) {
+          this.projects.splice(index, 1);
+          this.saveData();
+          return { success: true };
+        }
+        return { success: false, message: '项目不存在' };
+      }
+      
+      getProject(id) {
+        return this.projects.find(p => p.id === id);
+      }
+      
+      // 任务相关方法
+      addTask(projectId, name, description) {
+        const task = {
+          id: this.generateId(),
+          projectId,
+          name,
+          description,
+          completed: false,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        this.tasks.push(task);
+        this.saveData();
+        return task;
+      }
+      
+      updateTask(id, name, description, completed) {
+        const task = this.tasks.find(t => t.id === id);
+        if (task) {
+          task.name = name;
+          task.description = description;
+          task.completed = completed;
+          task.updatedAt = new Date().toISOString();
+          this.saveData();
+          return task;
+        }
+        return null;
+      }
+      
+      deleteTask(id) {
+        // 检查是否有子任务关联到此任务
+        const hasSubtasks = this.subtasks.some(s => s.taskId === id);
+        if (hasSubtasks) {
+          return { success: false, message: '无法删除任务，该任务下还有子任务' };
+        }
+        
+        const index = this.tasks.findIndex(t => t.id === id);
+        if (index !== -1) {
+          this.tasks.splice(index, 1);
+          this.saveData();
+          return { success: true };
+        }
+        return { success: false, message: '任务不存在' };
+      }
+      
+      getTask(id) {
+        return this.tasks.find(t => t.id === id);
+      }
+      
+      getTasksByProject(projectId) {
+        return this.tasks.filter(t => t.projectId === projectId);
+      }
+      
+      // 子任务相关方法
+      addSubtask(taskId, name) {
+        const subtask = {
+          id: this.generateId(),
+          taskId,
+          name,
+          completed: false,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        this.subtasks.push(subtask);
+        this.saveData();
+        return subtask;
+      }
+      
+      updateSubtask(id, name, completed) {
+        const subtask = this.subtasks.find(s => s.id === id);
+        if (subtask) {
+          subtask.name = name;
+          subtask.completed = completed;
+          subtask.updatedAt = new Date().toISOString();
+          this.saveData();
+          return subtask;
+        }
+        return null;
+      }
+      
+      deleteSubtask(id) {
+        const index = this.subtasks.findIndex(s => s.id === id);
+        if (index !== -1) {
+          this.subtasks.splice(index, 1);
+          this.saveData();
+          return { success: true };
+        }
+        return { success: false, message: '子任务不存在' };
+      }
+      
+      getSubtask(id) {
+        return this.subtasks.find(s => s.id === id);
+      }
+      
+      getSubtasksByTask(taskId) {
+        return this.subtasks.filter(s => s.taskId === taskId);
+      }
+      
+      // 番茄钟相关方法
+      addPomodoro(taskId, startTime, endTime, duration, completed, type) {
+        const pomodoro = {
+          id: this.generateId(),
+          taskId,
+          startTime: startTime.toISOString(),
+          endTime: endTime.toISOString(),
+          duration,
+          completed,
+          type,
+          createdAt: new Date().toISOString()
+        };
+        this.pomodoros.push(pomodoro);
+        this.saveData();
+        return pomodoro;
+      }
+      
+      getPomodorosByDateRange(startDate, endDate) {
+        return this.pomodoros.filter(p => {
+          const date = new Date(p.startTime);
+          return date >= startDate && date <= endDate;
+        });
+      }
+      
+      getPomodorosByTask(taskId) {
+        return this.pomodoros.filter(p => p.taskId === taskId);
+      }
+      
+      getTodayPomodoros() {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const tomorrow = new Date(today);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        
+        return this.getPomodorosByDateRange(today, tomorrow);
+      }
+      
+      // 设置相关方法
+      updateSettings(settings) {
+        this.settings = { ...this.settings, ...settings };
+        this.saveData();
+        return this.settings;
+      }
+      
+      // 统计相关方法
+      getTaskCompletionRate() {
+        if (this.tasks.length === 0) return 0;
+        const completedTasks = this.tasks.filter(t => t.completed).length;
+        return Math.round((completedTasks / this.tasks.length) * 100);
+      }
+      
+      getTotalFocusTime(pomodoros) {
+        return pomodoros.reduce((total, p) => total + p.duration, 0);
+      }
+      
+      getTaskStats(dateRange) {
+        const pomodoros = this.getPomodorosByDateRange(dateRange.start, dateRange.end);
+        const taskStats = {};
+        
+        // 初始化任务统计
+        this.tasks.forEach(task => {
+          taskStats[task.id] = {
+            projectId: task.projectId,
+            projectName: this.getProject(task.projectId)?.name || '未知项目',
+            taskName: task.name,
+            completed: task.completed,
+            pomodoroCount: 0,
+            focusTime: 0
+          };
+        });
+        
+        // 统计番茄钟数据
+        pomodoros.forEach(pomodoro => {
+          if (taskStats[pomodoro.taskId]) {
+            taskStats[pomodoro.taskId].pomodoroCount++;
+            taskStats[pomodoro.taskId].focusTime += pomodoro.duration;
+          }
+        });
+        
+        return Object.values(taskStats).filter(stat => stat.pomodoroCount > 0 || stat.completed);
+      }
+    }
+
+    // 番茄钟控制器
+    class PomodoroController {
+      constructor(dataModel) {
+        this.dataModel = dataModel;
+        this.timer = null;
+        this.startTime = null;
+        this.remainingTime = dataModel.settings.workDuration * 60;
+        this.totalTime = dataModel.settings.workDuration * 60;
+        this.isRunning = false;
+        this.isPaused = false;
+        this.sessionType = 'work'; // 'work', 'shortBreak', 'longBreak'
+        this.workSessionsCompleted = 0;
+        
+        this.initElements();
+        this.bindEvents();
+        this.updateTimerDisplay();
+        this.updateSessionInfo();
+      }
+      
+      initElements() {
+        this.timerDisplay = document.getElementById('timer-display');
+        this.timerLabel = document.getElementById('timer-label');
+        this.timerProgress = document.getElementById('timer-progress');
+        this.startBtn = document.getElementById('start-btn');
+        this.pauseBtn = document.getElementById('pause-btn');
+        this.resetBtn = document.getElementById('reset-btn');
+        this.completeBtn = document.getElementById('complete-btn');
+        this.sessionTypeElement = document.getElementById('session-type');
+        this.taskSelect = document.getElementById('task-select');
+        this.taskProjectInfo = document.getElementById('task-project-info');
+        this.projectName = document.getElementById('project-name');
+      }
+      
+      bindEvents() {
+        this.startBtn.addEventListener('click', () => this.startTimer());
+        this.pauseBtn.addEventListener('click', () => this.pauseTimer());
+        this.resetBtn.addEventListener('click', () => this.resetTimer());
+        this.completeBtn.addEventListener('click', () => this.completeSession());
+        this.taskSelect.addEventListener('change', () => this.onTaskSelected());
+      }
+      
+      startTimer() {
+        if (!this.isRunning) {
+          const selectedTaskId = this.taskSelect.value;
+          if (!selectedTaskId) {
+            this.showNotification('请先选择一个任务', 'warning');
+            return;
+          }
+          
+          this.isRunning = true;
+          this.isPaused = false;
+          this.startTime = new Date();
+          
+          this.startBtn.classList.add('hidden');
+          this.pauseBtn.classList.remove('hidden');
+          this.completeBtn.classList.remove('hidden');
+          
+          this.timer = setInterval(() => {
+            this.remainingTime--;
+            this.updateTimerDisplay();
+            
+            if (this.remainingTime <= 0) {
+              this.completeSession();
+            }
+          }, 1000);
+        }
+      }
+      
+      pauseTimer() {
+        if (this.isRunning) {
+          this.isRunning = false;
+          this.isPaused = true;
+          
+          clearInterval(this.timer);
+          
+          this.startBtn.classList.remove('hidden');
+          this.pauseBtn.classList.add('hidden');
+          
+          this.startBtn.textContent = '继续';
+          this.timerLabel.textContent = '已暂停';
+        }
+      }
+      
+      resetTimer() {
+        this.isRunning = false;
+        this.isPaused = false;
+        
+        clearInterval(this.timer);
+        
+        this.startBtn.classList.remove('hidden');
+        this.pauseBtn.classList.add('hidden');
+        this.completeBtn.classList.add('hidden');
+        
+        this.startBtn.textContent = '开始';
+        
+        this.resetSession();
+      }
+      
+      completeSession() {
+        this.isRunning = false;
+        
+        clearInterval(this.timer);
+        
+        this.startBtn.classList.remove('hidden');
+        this.pauseBtn.classList.add('hidden');
+        this.completeBtn.classList.add('hidden');
+        
+        this.startBtn.textContent = '开始';
+        
+        const selectedTaskId = this.taskSelect.value;
+        if (selectedTaskId && this.sessionType === 'work') {
+          const endTime = new Date();
+          const duration = Math.round((this.totalTime - this.remainingTime) / 60);
+          
+          this.dataModel.addPomodoro(
+            selectedTaskId,
+            this.startTime,
+            endTime,
+            duration,
+            true,
+            this.sessionType
+          );
+          
+          this.showNotification(`已完成一个番茄钟！专注时长：${duration}分钟`, 'success');
+          
+          // 更新今日统计
+          app.updateTodayStats();
+        }
+        
+        // 如果是工作时段，增加完成次数并检查是否需要长休息
+        if (this.sessionType === 'work') {
+          this.workSessionsCompleted++;
+          
+          if (this.workSessionsCompleted % this.dataModel.settings.longBreakInterval === 0) {
+            this.sessionType = 'longBreak';
+            this.totalTime = this.dataModel.settings.longBreakDuration * 60;
+            this.timerLabel.textContent = '长休息时间';
+            this.sessionTypeElement.textContent = '长休息时段';
+            this.sessionTypeElement.className = 'px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm font-medium';
+          } else {
+            this.sessionType = 'shortBreak';
+            this.totalTime = this.dataModel.settings.shortBreakDuration * 60;
+            this.timerLabel.textContent = '短休息时间';
+            this.sessionTypeElement.textContent = '短休息时段';
+            this.sessionTypeElement.className = 'px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-sm font-medium';
+          }
+        } else {
+          // 休息结束后回到工作模式
+          this.sessionType = 'work';
+          this.totalTime = this.dataModel.settings.workDuration * 60;
+          this.timerLabel.textContent = '专注时间';
+          this.sessionTypeElement.textContent = '工作时段';
+          this.sessionTypeElement.className = 'px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium';
+        }
+        
+        this.remainingTime = this.totalTime;
+        this.updateTimerDisplay();
+        this.updateProgressCircle();
+      }
+      
+      resetSession() {
+        if (this.sessionType === 'work') {
+          this.totalTime = this.dataModel.settings.workDuration * 60;
+          this.timerLabel.textContent = '准备开始';
+        } else if (this.sessionType === 'shortBreak') {
+          this.totalTime = this.dataModel.settings.shortBreakDuration * 60;
+          this.timerLabel.textContent = '短休息时间';
+        } else {
+          this.totalTime = this.dataModel.settings.longBreakDuration * 60;
+          this.timerLabel.textContent = '长休息时间';
+        }
+        
+        this.remainingTime = this.totalTime;
+        this.updateTimerDisplay();
+        this.updateProgressCircle();
+      }
+      
+      updateTimerDisplay() {
+        const minutes = Math.floor(this.remainingTime / 60);
+        const seconds = this.remainingTime % 60;
+        this.timerDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        
+        this.updateProgressCircle();
+      }
+      
+      updateProgressCircle() {
+        const circumference = 2 * Math.PI * 45;
+        const offset = circumference - (this.remainingTime / this.totalTime) * circumference;
+        this.timerProgress.style.strokeDasharray = circumference;
+        this.timerProgress.style.strokeDashoffset = offset;
+        
+        // 根据剩余时间改变颜色
+        if (this.remainingTime <= this.totalTime * 0.25) {
+          this.timerProgress.style.stroke = '#ef4444'; // 红色
+        } else if (this.remainingTime <= this.totalTime * 0.5) {
+          this.timerProgress.style.stroke = '#f59e0b'; // 黄色
+        } else {
+          this.timerProgress.style.stroke = '#3b82f6'; // 蓝色
+        }
+      }
+      
+      updateSessionInfo() {
+        if (this.sessionType === 'work') {
+          this.timerLabel.textContent = '准备开始';
+          this.sessionTypeElement.textContent = '工作时段';
+          this.sessionTypeElement.className = 'px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium';
+        } else if (this.sessionType === 'shortBreak') {
+          this.timerLabel.textContent = '短休息时间';
+          this.sessionTypeElement.textContent = '短休息时段';
+          this.sessionTypeElement.className = 'px-3 py-1 bg-yellow-100 text-yellow-800 rounded-full text-sm font-medium';
+        } else {
+          this.timerLabel.textContent = '长休息时间';
+          this.sessionTypeElement.textContent = '长休息时段';
+          this.sessionTypeElement.className = 'px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm font-medium';
+        }
+      }
+      
+      loadTasks() {
+        const tasks = this.dataModel.tasks;
+        this.taskSelect.innerHTML = '<option value="" disabled selected>请选择任务</option>';
+        
+        tasks.forEach(task => {
+          const project = this.dataModel.getProject(task.projectId);
+          const option = document.createElement('option');
+          option.value = task.id;
+          option.textContent = task.name;
+          option.dataset.projectId = project.id;
+          option.dataset.projectName = project.name;
+          this.taskSelect.appendChild(option);
+        });
+      }
+      
+      onTaskSelected() {
+        const selectedOption = this.taskSelect.options[this.taskSelect.selectedIndex];
+        if (selectedOption && selectedOption.value) {
+          const projectName = selectedOption.dataset.projectName;
+          this.projectName.textContent = projectName;
+          this.taskProjectInfo.classList.remove('hidden');
+        } else {
+          this.taskProjectInfo.classList.add('hidden');
+        }
+      }
+      
+      showNotification(message, type = 'info') {
+        app.showNotification(message, type);
+      }
+      
+      // 当设置更新时调用
+      updateSettings() {
+        if (this.sessionType === 'work') {
+          this.totalTime = this.dataModel.settings.workDuration * 60;
+        } else if (this.sessionType === 'shortBreak') {
+          this.totalTime = this.dataModel.settings.shortBreakDuration * 60;
+        } else {
+          this.totalTime = this.dataModel.settings.longBreakDuration * 60;
+        }
+        
+        // 只有在计时器未运行时才更新剩余时间
+        if (!this.isRunning) {
+          this.remainingTime = this.totalTime;
+          this.updateTimerDisplay();
+        }
+      }
+    }
+
+    // 任务管理控制器
+    class TaskController {
+      constructor(dataModel) {
+        this.dataModel = dataModel;
+        
+        this.initElements();
+        this.bindEvents();
+        this.renderProjects();
+      }
+      
+      initElements() {
+        this.projectsList = document.getElementById('projects-list');
+        this.addProjectBtn = document.getElementById('add-project-btn');
+        this.addProjectModal = document.getElementById('add-project-modal');
+        this.addProjectForm = document.getElementById('add-project-form');
+        this.addTaskModal = document.getElementById('add-task-modal');
+        this.addTaskForm = document.getElementById('add-task-form');
+        this.addSubtaskModal = document.getElementById('add-subtask-modal');
+        this.addSubtaskForm = document.getElementById('add-subtask-form');
+        this.confirmDeleteModal = document.getElementById('confirm-delete-modal');
+        this.confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+        this.deleteConfirmMessage = document.getElementById('delete-confirm-message');
+        
+        // 表单元素
+        this.projectNameInput = document.getElementById('project-name-input');
+        this.projectDescription = document.getElementById('project-description');
+        this.taskProjectId = document.getElementById('task-project-id');
+        this.taskNameInput = document.getElementById('task-name-input');
+        this.taskDescription = document.getElementById('task-description');
+        this.subtaskTaskId = document.getElementById('subtask-task-id');
+        this.subtaskNameInput = document.getElementById('subtask-name-input');
+      }
+      
+      bindEvents() {
+        // 添加项目
+        this.addProjectBtn.addEventListener('click', () => this.openAddProjectModal());
+        this.addProjectForm.addEventListener('submit', (e) => this.handleAddProject(e));
+        
+        // 添加任务
+        this.addTaskForm.addEventListener('submit', (e) => this.handleAddTask(e));
+        
+        // 添加子任务
+        this.addSubtaskForm.addEventListener('submit', (e) => this.handleAddSubtask(e));
+        
+        // 确认删除
+        this.confirmDeleteBtn.addEventListener('click', () => this.handleConfirmDelete());
+        
+        // 关闭模态框
+        document.querySelectorAll('.close-modal').forEach(btn => {
+          btn.addEventListener('click', () => this.closeAllModals());
+        });
+      }
+      
+      renderProjects() {
+        const projects = this.dataModel.projects;
+        
+        if (projects.length === 0) {
+          this.projectsList.innerHTML = `
+            <div class="text-center text-gray-500 py-8">
+              暂无项目，点击"新建项目"开始
+            </div>
+          `;
+          return;
+        }
+        
+        this.projectsList.innerHTML = '';
+        
+        projects.forEach(project => {
+          const tasks = this.dataModel.getTasksByProject(project.id);
+          
+          const projectElement = document.createElement('div');
+          projectElement.className = 'border border-gray-200 rounded-lg overflow-hidden';
+          projectElement.innerHTML = `
+            <div class="bg-gray-50 px-4 py-3 border-b border-gray-200 flex justify-between items-center">
+              <div>
+                <h3 class="text-lg font-medium text-gray-800">${project.name}</h3>
+                ${project.description ? `<p class="text-sm text-gray-600 mt-1">${project.description}</p>` : ''}
+              </div>
+              <div class="flex space-x-2">
+                <button class="add-task-btn p-2 text-primary hover:bg-blue-50 rounded" data-project-id="${project.id}">
+                  <i class="fa fa-plus"></i>
+                </button>
+                <button class="edit-project-btn p-2 text-gray-500 hover:bg-gray-100 rounded" data-project-id="${project.id}">
+                  <i class="fa fa-pencil"></i>
+                </button>
+                <button class="delete-project-btn p-2 text-gray-500 hover:bg-gray-100 rounded" data-project-id="${project.id}">
+                  <i class="fa fa-trash"></i>
+                </button>
+              </div>
+            </div>
+            <div class="p-4">
+              <div class="tasks-list space-y-3">
+                ${tasks.length === 0 ? `
+                  <div class="text-center text-gray-500 py-4">
+                    暂无任务，点击"+"添加
+                  </div>
+                ` : ''}
+                ${tasks.map(task => this.renderTask(task)).join('')}
+              </div>
+            </div>
+          `;
+          
+          this.projectsList.appendChild(projectElement);
+        });
+        
+        // 绑定项目相关按钮事件
+        document.querySelectorAll('.add-task-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const projectId = e.currentTarget.dataset.projectId;
+            this.openAddTaskModal(projectId);
+          });
+        });
+        
+        document.querySelectorAll('.edit-project-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const projectId = e.currentTarget.dataset.projectId;
+            this.openEditProjectModal(projectId);
+          });
+        });
+        
+        document.querySelectorAll('.delete-project-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const projectId = e.currentTarget.dataset.projectId;
+            this.openConfirmDeleteModal('project', projectId);
+          });
+        });
+        
+        // 绑定任务相关按钮事件
+        this.bindTaskEvents();
+      }
+      
+      renderTask(task) {
+        const subtasks = this.dataModel.getSubtasksByTask(task.id);
+        const project = this.dataModel.getProject(task.projectId);
+        
+        return `
+          <div class="task-item border border-gray-200 rounded-lg overflow-hidden">
+            <div class="bg-white px-4 py-3 flex justify-between items-center">
+              <div class="flex items-center">
+                <input type="checkbox" class="task-completed-checkbox h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded" data-task-id="${task.id}" ${task.completed ? 'checked' : ''}>
+                <span class="ml-2 text-gray-800 ${task.completed ? 'line-through text-gray-500' : ''}">${task.name}</span>
+              </div>
+              <div class="flex space-x-2">
+                <button class="add-subtask-btn p-2 text-primary hover:bg-blue-50 rounded" data-task-id="${task.id}">
+                  <i class="fa fa-plus"></i>
+                </button>
+                <button class="edit-task-btn p-2 text-gray-500 hover:bg-gray-100 rounded" data-task-id="${task.id}">
+                  <i class="fa fa-pencil"></i>
+                </button>
+                <button class="delete-task-btn p-2 text-gray-500 hover:bg-gray-100 rounded" data-task-id="${task.id}">
+                  <i class="fa fa-trash"></i>
+                </button>
+              </div>
+            </div>
+            ${task.description ? `
+              <div class="px-4 py-2 bg-gray-50 border-t border-gray-200">
+                <p class="text-sm text-gray-600">${task.description}</p>
+              </div>
+            ` : ''}
+            <div class="px-4 py-3 border-t border-gray-200 bg-gray-50">
+              <div class="subtasks-list space-y-2">
+                ${subtasks.length === 0 ? `
+                  <div class="text-center text-gray-500 py-2 text-sm">
+                    暂无子任务，点击"+"添加
+                  </div>
+                ` : ''}
+                ${subtasks.map(subtask => this.renderSubtask(subtask)).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      
+      renderSubtask(subtask) {
+        return `
+          <div class="flex justify-between items-center">
+            <div class="flex items-center">
+              <input type="checkbox" class="subtask-completed-checkbox h-3 w-3 text-primary focus:ring-primary border-gray-300 rounded" data-subtask-id="${subtask.id}" ${subtask.completed ? 'checked' : ''}>
+              <span class="ml-2 text-sm text-gray-700 ${subtask.completed ? 'line-through text-gray-500' : ''}">${subtask.name}</span>
+            </div>
+            <div class="flex space-x-1">
+              <button class="edit-subtask-btn p-1 text-gray-500 hover:bg-gray-100 rounded" data-subtask-id="${subtask.id}">
+                <i class="fa fa-pencil"></i>
+              </button>
+              <button class="delete-subtask-btn p-1 text-gray-500 hover:bg-gray-100 rounded" data-subtask-id="${subtask.id}">
+                <i class="fa fa-trash"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }
+      
+      bindTaskEvents() {
+        // 任务完成状态切换
+        document.querySelectorAll('.task-completed-checkbox').forEach(checkbox => {
+          checkbox.addEventListener('change', (e) => {
+            const taskId = e.target.dataset.taskId;
+            const completed = e.target.checked;
+            this.toggleTaskCompleted(taskId, completed);
+          });
+        });
+        
+        // 子任务完成状态切换
+        document.querySelectorAll('.subtask-completed-checkbox').forEach(checkbox => {
+          checkbox.addEventListener('change', (e) => {
+            const subtaskId = e.target.dataset.subtaskId;
+            const completed = e.target.checked;
+            this.toggleSubtaskCompleted(subtaskId, completed);
+          });
+        });
+        
+        // 添加子任务
+        document.querySelectorAll('.add-subtask-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const taskId = e.currentTarget.dataset.taskId;
+            this.openAddSubtaskModal(taskId);
+          });
+        });
+        
+        // 编辑任务
+        document.querySelectorAll('.edit-task-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const taskId = e.currentTarget.dataset.taskId;
+            this.openEditTaskModal(taskId);
+          });
+        });
+        
+        // 删除任务
+        document.querySelectorAll('.delete-task-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const taskId = e.currentTarget.dataset.taskId;
+            this.openConfirmDeleteModal('task', taskId);
+          });
+        });
+        
+        // 编辑子任务
+        document.querySelectorAll('.edit-subtask-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const subtaskId = e.currentTarget.dataset.subtaskId;
+            this.openEditSubtaskModal(subtaskId);
+          });
+        });
+        
+        // 删除子任务
+        document.querySelectorAll('.delete-subtask-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const subtaskId = e.currentTarget.dataset.subtaskId;
+            this.openConfirmDeleteModal('subtask', subtaskId);
+          });
+        });
+      }
+      
+      openAddProjectModal() {
+        this.projectNameInput.value = '';
+        this.projectDescription.value = '';
+        this.addProjectModal.classList.remove('hidden');
+      }
+      
+      openEditProjectModal(projectId) {
+        const project = this.dataModel.getProject(projectId);
+        if (project) {
+          this.projectNameInput.value = project.name;
+          this.projectDescription.value = project.description || '';
+          this.addProjectForm.dataset.projectId = projectId;
+          this.addProjectForm.dataset.mode = 'edit';
+          this.addProjectModal.classList.remove('hidden');
+        }
+      }
+      
+      handleAddProject(e) {
+        e.preventDefault();
+        
+        const name = this.projectNameInput.value.trim();
+        const description = this.projectDescription.value.trim();
+        
+        if (!name) {
+          this.showNotification('请输入项目名称', 'warning');
+          return;
+        }
+        
+        const mode = this.addProjectForm.dataset.mode || 'add';
+        const projectId = this.addProjectForm.dataset.projectId;
+        
+        if (mode === 'edit' && projectId) {
+          this.dataModel.updateProject(projectId, name, description);
+          this.showNotification('项目已更新', 'success');
+        } else {
+          this.dataModel.addProject(name, description);
+          this.showNotification('项目已创建', 'success');
+        }
+        
+        this.closeAllModals();
+        this.renderProjects();
+        
+        // 更新番茄钟任务选择器
+        app.pomodoroController.loadTasks();
+      }
+      
+      openAddTaskModal(projectId) {
+        this.taskProjectId.value = projectId;
+        this.taskNameInput.value = '';
+        this.taskDescription.value = '';
+        this.addTaskForm.dataset.mode = 'add';
+        delete this.addTaskForm.dataset.taskId;
+        this.addTaskModal.classList.remove('hidden');
+      }
+      
+      openEditTaskModal(taskId) {
+        const task = this.dataModel.getTask(taskId);
+        if (task) {
+          this.taskProjectId.value = task.projectId;
+          this.taskNameInput.value = task.name;
+          this.taskDescription.value = task.description || '';
+          this.addTaskForm.dataset.taskId = taskId;
+          this.addTaskForm.dataset.mode = 'edit';
+          this.addTaskModal.classList.remove('hidden');
+        }
+      }
+      
+      handleAddTask(e) {
+        e.preventDefault();
+        
+        const projectId = this.taskProjectId.value;
+        const name = this.taskNameInput.value.trim();
+        const description = this.taskDescription.value.trim();
+        
+        if (!name) {
+          this.showNotification('请输入任务名称', 'warning');
+          return;
+        }
+        
+        const mode = this.addTaskForm.dataset.mode || 'add';
+        const taskId = this.addTaskForm.dataset.taskId;
+        
+        if (mode === 'edit' && taskId) {
+          this.dataModel.updateTask(taskId, name, description, false);
+          this.showNotification('任务已更新', 'success');
+        } else {
+          this.dataModel.addTask(projectId, name, description);
+          this.showNotification('任务已创建', 'success');
+        }
+        
+        this.closeAllModals();
+        this.renderProjects();
+        
+        // 更新番茄钟任务选择器
+        app.pomodoroController.loadTasks();
+      }
+      
+      openAddSubtaskModal(taskId) {
+        this.subtaskTaskId.value = taskId;
+        this.subtaskNameInput.value = '';
+        this.addSubtaskForm.dataset.mode = 'add';
+        delete this.addSubtaskForm.dataset.subtaskId;
+        this.addSubtaskModal.classList.remove('hidden');
+      }
+      
+      openEditSubtaskModal(subtaskId) {
+        const subtask = this.dataModel.getSubtask(subtaskId);
+        if (subtask) {
+          this.subtaskTaskId.value = subtask.taskId;
+          this.subtaskNameInput.value = subtask.name;
+          this.addSubtaskForm.dataset.subtaskId = subtaskId;
+          this.addSubtaskForm.dataset.mode = 'edit';
+          this.addSubtaskModal.classList.remove('hidden');
+        }
+      }
+      
+      handleAddSubtask(e) {
+        e.preventDefault();
+        
+        const taskId = this.subtaskTaskId.value;
+        const name = this.subtaskNameInput.value.trim();
+        
+        if (!name) {
+          this.showNotification('请输入子任务名称', 'warning');
+          return;
+        }
+        
+        const mode = this.addSubtaskForm.dataset.mode || 'add';
+        const subtaskId = this.addSubtaskForm.dataset.subtaskId;
+        
+        if (mode === 'edit' && subtaskId) {
+          this.dataModel.updateSubtask(subtaskId, name, false);
+          this.showNotification('子任务已更新', 'success');
+        } else {
+          this.dataModel.addSubtask(taskId, name);
+          this.showNotification('子任务已创建', 'success');
+        }
+        
+        this.closeAllModals();
+        this.renderProjects();
+      }
+      
+      toggleTaskCompleted(taskId, completed) {
+        const task = this.dataModel.getTask(taskId);
+        if (task) {
+          this.dataModel.updateTask(taskId, task.name, task.description, completed);
+          this.renderProjects();
+        }
+      }
+      
+      toggleSubtaskCompleted(subtaskId, completed) {
+        const subtask = this.dataModel.getSubtask(subtaskId);
+        if (subtask) {
+          this.dataModel.updateSubtask(subtaskId, subtask.name, completed);
+          this.renderProjects();
+        }
+      }
+      
+      openConfirmDeleteModal(type, id) {
+        let message = '';
+        
+        switch (type) {
+          case 'project':
+            const project = this.dataModel.getProject(id);
+            message = `确定要删除项目"${project.name}"吗？`;
+            break;
+          case 'task':
+            const task = this.dataModel.getTask(id);
+            message = `确定要删除任务"${task.name}"吗？`;
+            break;
+          case 'subtask':
+            const subtask = this.dataModel.getSubtask(id);
+            message = `确定要删除子任务"${subtask.name}"吗？`;
+            break;
+        }
+        
+        this.deleteConfirmMessage.textContent = message;
+        this.confirmDeleteModal.dataset.type = type;
+        this.confirmDeleteModal.dataset.id = id;
+        this.confirmDeleteModal.classList.remove('hidden');
+      }
+      
+      handleConfirmDelete() {
+        const type = this.confirmDeleteModal.dataset.type;
+        const id = this.confirmDeleteModal.dataset.id;
+        
+        let result;
+        switch (type) {
+          case 'project':
+            result = this.dataModel.deleteProject(id);
+            break;
+          case 'task':
+            result = this.dataModel.deleteTask(id);
+            break;
+          case 'subtask':
+            result = this.dataModel.deleteSubtask(id);
+            break;
+        }
+        
+        if (result.success) {
+          this.showNotification('删除成功', 'success');
+          this.renderProjects();
+          
+          // 更新番茄钟任务选择器
+          app.pomodoroController.loadTasks();
+        } else {
+          this.showNotification(result.message, 'error');
+        }
+        
+        this.closeAllModals();
+      }
+      
+      closeAllModals() {
+        this.addProjectModal.classList.add('hidden');
+        this.addTaskModal.classList.add('hidden');
+        this.addSubtaskModal.classList.add('hidden');
+        this.confirmDeleteModal.classList.add('hidden');
+        
+        // 重置表单状态
+        delete this.addProjectForm.dataset.mode;
+        delete this.addProjectForm.dataset.projectId;
+        delete this.addTaskForm.dataset.mode;
+        delete this.addTaskForm.dataset.taskId;
+        delete this.addSubtaskForm.dataset.mode;
+        delete this.addSubtaskForm.dataset.subtaskId;
+      }
+      
+      showNotification(message, type = 'info') {
+        app.showNotification(message, type);
+      }
+    }
+
+    // 统计控制器
+    class StatisticsController {
+      constructor(dataModel) {
+        this.dataModel = dataModel;
+        this.dailyChart = null;
+        this.taskChart = null;
+        
+        this.initElements();
+        this.bindEvents();
+        this.updateStatistics();
+      }
+      
+      initElements() {
+        this.dateRangeSelect = document.getElementById('date-range-select');
+        this.customDateRange = document.getElementById('custom-date-range');
+        this.dateFrom = document.getElementById('date-from');
+        this.dateTo = document.getElementById('date-to');
+        this.totalPomodoros = document.getElementById('total-pomodoros');
+        this.totalFocusTime = document.getElementById('total-focus-time');
+        this.taskCompletionRate = document.getElementById('task-completion-rate');
+        this.taskStatsTable = document.getElementById('task-stats-table');
+      }
+      
+      bindEvents() {
+        this.dateRangeSelect.addEventListener('change', () => this.onDateRangeChange());
+        this.dateFrom.addEventListener('change', () => this.updateStatistics());
+        this.dateTo.addEventListener('change', () => this.updateStatistics());
+      }
+      
+      onDateRangeChange() {
+        const selectedRange = this.dateRangeSelect.value;
+        
+        if (selectedRange === 'custom') {
+          this.customDateRange.classList.remove('hidden');
+        } else {
+          this.customDateRange.classList.add('hidden');
+          this.setDateRange(selectedRange);
+        }
+        
+        this.updateStatistics();
+      }
+      
+      setDateRange(range) {
+        const today = new Date();
+        const yesterday = new Date(today);
+        yesterday.setDate(yesterday.getDate() - 1);
+        
+        const weekStart = new Date(today);
+        weekStart.setDate(today.getDate() - today.getDay());
+        
+        const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+        
+        let startDate, endDate;
+        
+        switch (range) {
+          case 'today':
+            startDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+            endDate = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59, 59);
+            break;
+          case 'yesterday':
+            startDate = new Date(yesterday.getFullYear(), yesterday.getMonth(), yesterday.getDate());
+            endDate = new Date(yesterday.getFullYear(), yesterday.getMonth(), yesterday.getDate(), 23, 59, 59);
+            break;
+          case 'week':
+            startDate = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate());
+            endDate = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59, 59);
+            break;
+          case 'month':
+            startDate = new Date(monthStart.getFullYear(), monthStart.getMonth(), monthStart.getDate());
+            endDate = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59, 59);
+            break;
+        }
+        
+        this.dateFrom.value = this.formatDate(startDate);
+        this.dateTo.value = this.formatDate(endDate);
+      }
+      
+      formatDate(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      }
+      
+      getDateRange() {
+        const from = new Date(this.dateFrom.value);
+        const to = new Date(this.dateTo.value);
+        to.setHours(23, 59, 59);
+        
+        return { start: from, end: to };
+      }
+      
+      updateStatistics() {
+        const dateRange = this.getDateRange();
+        const pomodoros = this.dataModel.getPomodorosByDateRange(dateRange.start, dateRange.end);
+        
+        // 更新汇总统计
+        this.totalPomodoros.textContent = pomodoros.length;
+        
+        const totalMinutes = this.dataModel.getTotalFocusTime(pomodoros);
+        const hours = Math.floor(totalMinutes / 60);
+        const minutes = totalMinutes % 60;
+        this.totalFocusTime.textContent = hours > 0 ? `${hours}小时${minutes}分钟` : `${minutes}分钟`;
+        
+        this.taskCompletionRate.textContent = `${this.dataModel.getTaskCompletionRate()}%`;
+        
+        // 更新任务详情表格
+        this.updateTaskStatsTable(dateRange);
+        
+        // 更新图表
+        this.updateCharts(dateRange);
+      }
+      
+      updateTaskStatsTable(dateRange) {
+        const taskStats = this.dataModel.getTaskStats(dateRange);
+        
+        if (taskStats.length === 0) {
+          this.taskStatsTable.innerHTML = `
+            <tr>
+              <td colspan="5" class="px-6 py-4 text-center text-gray-500">
+                所选时间范围内无数据
+              </td>
+            </tr>
+          `;
+          return;
+        }
+        
+        this.taskStatsTable.innerHTML = '';
+        
+        taskStats.forEach(stat => {
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${stat.projectName}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${stat.taskName}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${stat.pomodoroCount}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${stat.focusTime}分钟</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm">
+              <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${stat.completed ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}">
+                ${stat.completed ? '已完成' : '进行中'}
+              </span>
+            </td>
+          `;
+          this.taskStatsTable.appendChild(row);
+        });
+      }
+      
+      updateCharts(dateRange) {
+        this.updateDailyChart(dateRange);
+        this.updateTaskChart(dateRange);
+      }
+      
+      updateDailyChart(dateRange) {
+        const pomodoros = this.dataModel.getPomodorosByDateRange(dateRange.start, dateRange.end);
+        
+        // 按日期分组
+        const dailyData = {};
+        const startDate = new Date(dateRange.start);
+        const endDate = new Date(dateRange.end);
+        
+        // 初始化日期范围内的所有日期
+        for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+          const dateKey = this.formatDate(d);
+          dailyData[dateKey] = { minutes: 0, count: 0 };
+        }
+        
+        // 统计每天的专注时长和番茄数
+        pomodoros.forEach(pomodoro => {
+          const date = new Date(pomodoro.startTime);
+          const dateKey = this.formatDate(date);
+          if (dailyData[dateKey]) {
+            dailyData[dateKey].minutes += pomodoro.duration;
+            dailyData[dateKey].count++;
+          }
+        });
+        
+        // 准备图表数据
+        const labels = Object.keys(dailyData).map(date => {
+          const d = new Date(date);
+          return `${d.getMonth() + 1}/${d.getDate()}`;
+        });
+        
+        const data = Object.values(dailyData).map(day => day.minutes);
+        
+        // 更新或创建图表
+        const ctx = document.getElementById('daily-chart').getContext('2d');
+        
+        if (this.dailyChart) {
+          this.dailyChart.data.labels = labels;
+          this.dailyChart.data.datasets[0].data = data;
+          this.dailyChart.update();
+        } else {
+          this.dailyChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: labels,
+              datasets: [{
+                label: '专注时长（分钟）',
+                data: data,
+                backgroundColor: 'rgba(59, 130, 246, 0.5)',
+                borderColor: 'rgba(59, 130, 246, 1)',
+                borderWidth: 1
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                y: {
+                  beginAtZero: true
+                }
+              }
+            }
+          });
+        }
+      }
+      
+      updateTaskChart(dateRange) {
+        const taskStats = this.dataModel.getTaskStats(dateRange);
+        
+        // 准备图表数据
+        const labels = taskStats.map(stat => stat.taskName);
+        const data = taskStats.map(stat => stat.focusTime);
+        
+        // 更新或创建图表
+        const ctx = document.getElementById('task-chart').getContext('2d');
+        
+        if (this.taskChart) {
+          this.taskChart.data.labels = labels;
+          this.taskChart.data.datasets[0].data = data;
+          this.taskChart.update();
+        } else {
+          this.taskChart = new Chart(ctx, {
+            type: 'pie',
+            data: {
+              labels: labels,
+              datasets: [{
+                data: data,
+                backgroundColor: [
+                  'rgba(59, 130, 246, 0.7)',
+                  'rgba(16, 185, 129, 0.7)',
+                  'rgba(245, 158, 11, 0.7)',
+                  'rgba(239, 68, 68, 0.7)',
+                  'rgba(139, 92, 246, 0.7)',
+                  'rgba(236, 72, 153, 0.7)'
+                ],
+                borderWidth: 1
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: {
+                  position: 'right'
+                }
+              }
+            }
+          });
+        }
+      }
+    }
+
+    // 设置控制器
+    class SettingsController {
+      constructor(dataModel) {
+        this.dataModel = dataModel;
+        
+        this.initElements();
+        this.bindEvents();
+        this.loadSettings();
+      }
+      
+      initElements() {
+        this.workDuration = document.getElementById('work-duration');
+        this.shortBreakDuration = document.getElementById('short-break-duration');
+        this.longBreakDuration = document.getElementById('long-break-duration');
+        this.longBreakInterval = document.getElementById('long-break-interval');
+        this.timezone = document.getElementById('timezone');
+        this.saveSettingsBtn = document.getElementById('save-settings-btn');
+      }
+      
+      bindEvents() {
+        this.saveSettingsBtn.addEventListener('click', () => this.saveSettings());
+      }
+      
+      loadSettings() {
+        const settings = this.dataModel.settings;
+        
+        this.workDuration.value = settings.workDuration;
+        this.shortBreakDuration.value = settings.shortBreakDuration;
+        this.longBreakDuration.value = settings.longBreakDuration;
+        this.longBreakInterval.value = settings.longBreakInterval;
+        this.timezone.value = settings.timezone;
+      }
+      
+      saveSettings() {
+        const settings = {
+          workDuration: parseInt(this.workDuration.value),
+          shortBreakDuration: parseInt(this.shortBreakDuration.value),
+          longBreakDuration: parseInt(this.longBreakDuration.value),
+          longBreakInterval: parseInt(this.longBreakInterval.value),
+          timezone: this.timezone.value
+        };
+        
+        // 验证输入
+        if (isNaN(settings.workDuration) || settings.workDuration < 1 || settings.workDuration > 60) {
+          this.showNotification('工作时长必须是1-60之间的整数', 'warning');
+          return;
+        }
+        
+        if (isNaN(settings.shortBreakDuration) || settings.shortBreakDuration < 1 || settings.shortBreakDuration > 30) {
+          this.showNotification('短休息时长必须是1-30之间的整数', 'warning');
+          return;
+        }
+        
+        if (isNaN(settings.longBreakDuration) || settings.longBreakDuration < 1 || settings.longBreakDuration > 60) {
+          this.showNotification('长休息时长必须是1-60之间的整数', 'warning');
+          return;
+        }
+        
+        if (isNaN(settings.longBreakInterval) || settings.longBreakInterval < 1 || settings.longBreakInterval > 10) {
+          this.showNotification('长休息间隔必须是1-10之间的整数', 'warning');
+          return;
+        }
+        
+        this.dataModel.updateSettings(settings);
+        this.showNotification('设置已保存', 'success');
+        
+        // 更新番茄钟控制器
+        app.pomodoroController.updateSettings();
+      }
+      
+      showNotification(message, type = 'info') {
+        app.showNotification(message, type);
+      }
+    }
+
+    // 主应用控制器
+    class App {
+      constructor() {
+        this.dataModel = new DataModel();
+        this.pomodoroController = new PomodoroController(this.dataModel);
+        this.taskController = new TaskController(this.dataModel);
+        this.statisticsController = new StatisticsController(this.dataModel);
+        this.settingsController = new SettingsController(this.dataModel);
+        
+        this.initElements();
+        this.bindEvents();
+        this.initNavigation();
+        this.updateTodayStats();
+        this.updateCurrentDate();
+      }
+      
+      initElements() {
+        this.navLinks = document.querySelectorAll('.nav-link');
+        this.mobileNavLinks = document.querySelectorAll('.mobile-nav-link');
+        this.sections = document.querySelectorAll('.section');
+        this.currentDate = document.getElementById('current-date');
+        this.todayCompletedPomodoros = document.getElementById('today-completed-pomodoros');
+        this.todayFocusTime = document.getElementById('today-focus-time');
+        
+        // 通知元素
+        this.notificationToast = document.getElementById('notification-toast');
+        this.notificationIcon = document.getElementById('notification-icon');
+        this.notificationTitle = document.getElementById('notification-title');
+        this.notificationMessage = document.getElementById('notification-message');
+        this.closeToast = document.getElementById('close-toast');
+      }
+      
+      bindEvents() {
+        // 导航链接点击事件
+        this.navLinks.forEach(link => {
+          link.addEventListener('click', (e) => {
+            e.preventDefault();
+            const section = link.dataset.section;
+            this.navigateTo(section);
+          });
+        });
+        
+        // 移动端导航链接点击事件
+        this.mobileNavLinks.forEach(link => {
+          link.addEventListener('click', (e) => {
+            e.preventDefault();
+            const section = link.dataset.section;
+            this.navigateTo(section);
+          });
+        });
+        
+        // 关闭通知
+        this.closeToast.addEventListener('click', () => this.hideNotification());
+      }
+      
+      initNavigation() {
+        // 获取URL哈希值
+        const hash = window.location.hash.substring(1);
+        
+        // 如果有哈希值且存在对应的部分，则导航到该部分
+        if (hash && document.getElementById(`${hash}-section`)) {
+          this.navigateTo(hash);
+        } else {
+          // 否则默认导航到计时器部分
+          this.navigateTo('timer');
+        }
+        
+        // 监听哈希变化
+        window.addEventListener('hashchange', () => {
+          const hash = window.location.hash.substring(1);
+          if (hash && document.getElementById(`${hash}-section`)) {
+            this.navigateTo(hash);
+          }
+        });
+      }
+      
+      navigateTo(section) {
+        // 更新URL哈希值
+        window.location.hash = section;
+        
+        // 隐藏所有部分
+        this.sections.forEach(s => s.classList.add('hidden'));
+        
+        // 显示选中的部分
+        document.getElementById(`${section}-section`).classList.remove('hidden');
+        
+        // 更新导航链接样式
+        this.navLinks.forEach(link => {
+          if (link.dataset.section === section) {
+            link.classList.add('bg-gray-100', 'text-gray-700');
+            link.classList.remove('text-gray-600', 'hover:bg-gray-100');
+            
+            // 更新图标颜色
+            const icon = link.querySelector('i');
+            icon.classList.add('text-primary');
+            icon.classList.remove('text-gray-500', 'group-hover:text-primary');
+          } else {
+            link.classList.remove('bg-gray-100', 'text-gray-700');
+            link.classList.add('text-gray-600', 'hover:bg-gray-100');
+            
+            // 更新图标颜色
+            const icon = link.querySelector('i');
+            icon.classList.remove('text-primary');
+            icon.classList.add('text-gray-500', 'group-hover:text-primary');
+          }
+        });
+        
+        // 更新移动端导航链接样式
+        this.mobileNavLinks.forEach(link => {
+          if (link.dataset.section === section) {
+            link.classList.add('text-primary');
+            link.classList.remove('text-gray-500');
+          } else {
+            link.classList.remove('text-primary');
+            link.classList.add('text-gray-500');
+          }
+        });
+      }
+      
+      updateTodayStats() {
+        const todayPomodoros = this.dataModel.getTodayPomodoros();
+        const completedPomodoros = todayPomodoros.filter(p => p.completed && p.type === 'work').length;
+        const totalMinutes = this.dataModel.getTotalFocusTime(todayPomodoros);
+        
+        this.todayCompletedPomodoros.textContent = completedPomodoros;
+        this.todayFocusTime.textContent = `${totalMinutes}分钟`;
+      }
+      
+      updateCurrentDate() {
+        const now = new Date();
+        const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
+        this.currentDate.textContent = now.toLocaleDateString('zh-CN', options);
+      }
+      
+      showNotification(message, type = 'info') {
+        // 设置通知类型
+        switch (type) {
+          case 'success':
+            this.notificationIcon.className = 'flex-shrink-0 text-green-500';
+            this.notificationIcon.innerHTML = '<i class="fa fa-check-circle text-xl"></i>';
+            this.notificationTitle.textContent = '成功';
+            break;
+          case 'warning':
+            this.notificationIcon.className = 'flex-shrink-0 text-yellow-500';
+            this.notificationIcon.innerHTML = '<i class="fa fa-exclamation-circle text-xl"></i>';
+            this.notificationTitle.textContent = '警告';
+            break;
+          case 'error':
+            this.notificationIcon.className = 'flex-shrink-0 text-red-500';
+            this.notificationIcon.innerHTML = '<i class="fa fa-times-circle text-xl"></i>';
+            this.notificationTitle.textContent = '错误';
+            break;
+          default:
+            this.notificationIcon.className = 'flex-shrink-0 text-blue-500';
+            this.notificationIcon.innerHTML = '<i class="fa fa-info-circle text-xl"></i>';
+            this.notificationTitle.textContent = '信息';
+        }
+        
+        // 设置通知消息
+        this.notificationMessage.textContent = message;
+        
+        // 显示通知
+        this.notificationToast.classList.remove('translate-y-10', 'opacity-0');
+        
+        // 3秒后自动隐藏
+        clearTimeout(this.notificationTimeout);
+        this.notificationTimeout = setTimeout(() => {
+          this.hideNotification();
+        }, 3000);
+      }
+      
+      hideNotification() {
+        this.notificationToast.classList.add('translate-y-10', 'opacity-0');
+      }
+    }
+
+    // 初始化应用
+    document.addEventListener('DOMContentLoaded', () => {
+      window.app = new App();
+    });
+  </script>
+</body>
+</html>

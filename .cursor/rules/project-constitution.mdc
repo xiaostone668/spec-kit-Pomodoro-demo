@@ -1,0 +1,11 @@
+---
+description: Always follow project constitution in memory/constitution.md
+alwaysApply: true
+---
+
+# Project Constitution (Always Apply)
+
+- Treat `memory/constitution.md` as the source of truth for default assumptions, tech stack, and business rules.
+- If new requirements conflict with it, prefer updating `memory/constitution.md` first, then implement.
+- Keep changes aligned with the Pomodoro app scope (V1) and avoid unnecessary complexity.
+
